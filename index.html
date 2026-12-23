@@ -289,6 +289,18 @@
                 <label class="field"><span>판매가 (USD) *</span><input id="npUsd" type="number" step="1" required placeholder="78" /></label>
                 <label class="field"><span>원가+배송비 (KRW) *</span><input id="npKrw" type="number" step="100" required placeholder="49000" /></label>
                 <label class="field field-full"><span>설명 (한국어)</span><input id="npDescKr" placeholder="당도 선별 특상품" /></label>
+                <div class="field field-full">
+                  <span>과일 사진 (선택사항)</span>
+                  <div class="upload-inline">
+                    <label class="btn btn-soft btn-sm" style="cursor:pointer">
+                      📷 사진 선택
+                      <input id="npImage" type="file" accept="image/*" style="display:none" />
+                    </label>
+                    <span class="tiny muted" id="npImageName">선택된 파일 없음 (미선택 시 이모지 표시)</span>
+                    <button type="button" class="btn btn-danger btn-sm hidden" id="npImageClear">제거</button>
+                  </div>
+                  <img id="npImagePreview" class="np-preview hidden" alt="새 상품 미리보기" />
+                </div>
               </div>
               <button class="btn btn-secondary" type="submit">+ 상품 추가</button>
             </form>

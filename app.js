@@ -18,6 +18,7 @@
     ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_PUBLISHABLE_KEY)
     : null;
   const BUCKET = cfg.STORAGE_BUCKET || "box-photos";
+  const PRODUCT_BUCKET = cfg.PRODUCT_IMAGE_BUCKET || "product-images";
 
   const I18N = {
     ko: {
@@ -247,6 +248,7 @@
       krwCost: Number(r.krw_cost || 0),
       active: Boolean(r.active),
       emoji: r.emoji || "🎁",
+      imageUrl: r.image_url || "",
       sortOrder: Number(r.sort_order || 0),
     };
   }
@@ -566,10 +568,15 @@
       const badge = state.lang === "ko" ? p.badgeKr : p.badgeEn;
       return `
         <div class="product-card ${selected ? "selected" : ""}" data-sku="${esc(p.sku)}" role="group" aria-label="${esc(name)}">
-          <div class="product-card-top">
-            <span class="product-emoji">${esc(p.emoji)}</span>
-            ${badge ? `<span class="product-badge">${esc(badge)}</span>` : ""}
-          </div>
+          ${p.imageUrl
+            ? `<div class="product-photo-wrap">
+                 <img src="${esc(p.imageUrl)}" alt="${esc(name)}" class="product-photo" loading="lazy" />
+                 ${badge ? `<span class="product-badge">${esc(badge)}</span>` : ""}
+               </div>`
+            : `<div class="product-card-top">
+                 <span class="product-emoji">${esc(p.emoji)}</span>
+                 ${badge ? `<span class="product-badge">${esc(badge)}</span>` : ""}
+               </div>`}
           <div class="product-name">${esc(name)}</div>
           <div class="product-desc">${esc(desc)}</div>
           <div class="product-footer">
@@ -615,7 +622,9 @@
     sumBox.className = "summary-items-list";
     sumBox.innerHTML = entries.map(({ product: p, qty }) => `
       <div class="summary-item-row">
-        <span class="emoji">${esc(p.emoji)}</span>
+        ${p.imageUrl
+          ? `<img src="${esc(p.imageUrl)}" alt="${esc(state.lang === "ko" ? p.nameKr : p.nameEn)}" class="summary-thumb" />`
+          : `<span class="emoji">${esc(p.emoji)}</span>`}
         <div class="summary-item-info">
           <strong>${esc(state.lang === "ko" ? p.nameKr : p.nameEn)}</strong>
           <small>${fmtUsd(p.usdPrice)} × ${qty}</small>
@@ -941,19 +950,62 @@
     $("#setShowBanner").checked = Boolean(s.showHolidayBanner);
 
     $("#productsAdminTable").innerHTML = `
-      <thead><tr><th>SKU</th><th>상품명</th><th class="num">판매가(USD)</th><th class="num">원가(KRW)</th><th class="num">예상 순익</th><th>노출</th></tr></thead>
+      <thead><tr><th>사진</th><th>SKU</th><th>상품명</th><th class="num">판매가(USD)</th><th class="num">원가(KRW)</th><th class="num">예상 순익</th><th>노출</th></tr></thead>
       <tbody>${state.products.map((p) => {
         const fee = p.usdPrice * (s.venmoFeeRate ?? 0.019) + (s.venmoFeeFlat ?? 0.1);
         const profit = p.usdPrice - fee - p.krwCost / (s.defaultFxRate || 1400);
         return `<tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px">
+              ${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="${esc(p.nameKr)}" class="admin-thumb" />` : `<span style="font-size:1.4rem">${esc(p.emoji)}</span>`}
+              <label class="btn btn-soft btn-sm" style="cursor:pointer;padding:4px 8px;font-size:0.74rem">
+                📷 ${p.imageUrl ? "변경" : "추가"}
+                <input type="file" accept="image/*" data-prod-photo="${esc(p.sku)}" style="display:none" />
+              </label>
+              ${p.imageUrl ? `<button type="button" class="btn btn-danger btn-sm" style="padding:4px 7px;font-size:0.72rem" data-prod-photo-del="${esc(p.sku)}" title="사진 삭제">✕</button>` : ""}
+            </div>
+          </td>
           <td><code>${esc(p.sku)}</code></td>
-          <td>${esc(p.emoji)} ${esc(p.nameKr)}</td>
+          <td>${esc(p.nameKr)}</td>
           <td class="num">${fmtUsd(p.usdPrice)}</td>
           <td class="num">${fmtKrw(p.krwCost)}</td>
           <td class="num text-green"><strong>${fmtUsd(profit)}</strong></td>
           <td><button class="btn btn-soft btn-sm" data-toggle-sku="${esc(p.sku)}">${p.active ? "판매중" : "숨김"}</button></td>
         </tr>`;
       }).join("")}</tbody>`;
+
+    $$("[data-prod-photo]").forEach((input) => {
+      input.onchange = async (e) => {
+        const file = e.target.files?.[0];
+        const sku = input.dataset.prodPhoto;
+        if (!file || !sku) return;
+        toast("상품 사진 업로드 중...");
+        try {
+          const imageUrl = await uploadProductImage(sku, file);
+          const { error } = await sb.from("products").update({ image_url: imageUrl }).eq("sku", sku);
+          if (error) throw error;
+          const p = state.products.find((x) => x.sku === sku);
+          if (p) p.imageUrl = imageUrl;
+          toast("📷 상품 사진이 저장되었습니다!");
+          renderCatalogAdmin();
+        } catch (err) {
+          toast("사진 업로드 실패: " + err.message);
+        }
+      };
+    });
+
+    $$("[data-prod-photo-del]").forEach((btn) => {
+      btn.onclick = async () => {
+        const sku = btn.dataset.prodPhotoDel;
+        if (!confirm(`${sku} 상품 사진을 삭제하고 이모지로 되돌릴까요?`)) return;
+        const { error } = await sb.from("products").update({ image_url: "" }).eq("sku", sku);
+        if (error) { toast("실패: " + error.message); return; }
+        const p = state.products.find((x) => x.sku === sku);
+        if (p) p.imageUrl = "";
+        toast("사진이 제거되었습니다.");
+        renderCatalogAdmin();
+      };
+    });
 
     $$("[data-toggle-sku]").forEach((btn) => {
       btn.onclick = async () => {
@@ -966,6 +1018,24 @@
         renderCatalogAdmin();
       };
     });
+  }
+
+  async function uploadProductImage(sku, file) {
+    const blob = await compressImageToBlob(file, 900, 0.8);
+    const safeSku = String(sku).replace(/[^A-Za-z0-9_-]/g, "");
+    const path = `${safeSku}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.jpg`;
+    const { error } = await sb.storage.from(PRODUCT_BUCKET).upload(path, blob, {
+      contentType: "image/jpeg",
+      upsert: false,
+    });
+    if (error) {
+      if (String(error.message || "").toLowerCase().includes("bucket")) {
+        throw new Error("Supabase SQL Editor에서 supabase/migration_product_images.sql을 먼저 실행해 주세요.");
+      }
+      throw error;
+    }
+    const { data } = sb.storage.from(PRODUCT_BUCKET).getPublicUrl(path);
+    return data.publicUrl;
   }
 
   function exportOrdersCsv() {
@@ -1272,26 +1342,67 @@
       renderAdminView();
     };
 
+    let pendingNewProdFile = null;
+    const clearNewProdImage = () => {
+      pendingNewProdFile = null;
+      $("#npImage").value = "";
+      $("#npImageName").textContent = "선택된 파일 없음 (미선택 시 이모지 표시)";
+      $("#npImagePreview").src = "";
+      $("#npImagePreview").classList.add("hidden");
+      $("#npImageClear").classList.add("hidden");
+    };
+    $("#npImage").onchange = (e) => {
+      const f = e.target.files?.[0];
+      if (!f) { clearNewProdImage(); return; }
+      pendingNewProdFile = f;
+      $("#npImageName").textContent = f.name;
+      $("#npImagePreview").src = URL.createObjectURL(f);
+      $("#npImagePreview").classList.remove("hidden");
+      $("#npImageClear").classList.remove("hidden");
+    };
+    $("#npImageClear").onclick = clearNewProdImage;
+
     $("#newProductForm").onsubmit = async (e) => {
       e.preventDefault();
-      const row = {
-        sku: $("#npSku").value.trim().toUpperCase(),
-        emoji: $("#npEmoji").value.trim() || "🍑",
-        name_kr: $("#npNameKr").value.trim(),
-        name_en: $("#npNameEn").value.trim() || $("#npNameKr").value.trim(),
-        desc_kr: $("#npDescKr").value.trim(),
-        desc_en: $("#npDescKr").value.trim(),
-        usd_price: Number($("#npUsd").value),
-        krw_cost: Number($("#npKrw").value),
-        active: true,
-        sort_order: state.products.length + 1,
-      };
-      const { data, error } = await sb.from("products").insert(row).select().single();
-      if (error) { toast("추가 실패: " + error.message); return; }
-      state.products.push(mapProduct(data));
-      $("#newProductForm").reset();
-      toast("새 과일 상품이 추가되었습니다!");
-      renderAdminView();
+      const sku = $("#npSku").value.trim().toUpperCase();
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      submitBtn.disabled = true;
+      try {
+        let image_url = "";
+        if (pendingNewProdFile) {
+          toast("상품 사진 업로드 중...");
+          image_url = await uploadProductImage(sku, pendingNewProdFile);
+        }
+        const row = {
+          sku,
+          emoji: $("#npEmoji").value.trim() || "🍑",
+          name_kr: $("#npNameKr").value.trim(),
+          name_en: $("#npNameEn").value.trim() || $("#npNameKr").value.trim(),
+          desc_kr: $("#npDescKr").value.trim(),
+          desc_en: $("#npDescKr").value.trim(),
+          usd_price: Number($("#npUsd").value),
+          krw_cost: Number($("#npKrw").value),
+          image_url,
+          active: true,
+          sort_order: state.products.length + 1,
+        };
+        const { data, error } = await sb.from("products").insert(row).select().single();
+        if (error) {
+          if (String(error.message || "").includes("image_url")) {
+            throw new Error("Supabase SQL Editor에서 supabase/migration_product_images.sql을 먼저 실행해 주세요.");
+          }
+          throw error;
+        }
+        state.products.push(mapProduct(data));
+        $("#newProductForm").reset();
+        clearNewProdImage();
+        toast("새 과일 상품이 추가되었습니다!");
+        renderAdminView();
+      } catch (err) {
+        toast("추가 실패: " + err.message);
+      } finally {
+        submitBtn.disabled = false;
+      }
     };
 
     $$(".mom-tab").forEach((el) => { el.onclick = () => { state.momTab = el.dataset.momTab; renderMomView(); }; });
