@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#C2410C" />
+  <title>하늘과일 선물 | Hanul Fruit Gift</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="topbar-inner">
+      <a class="brand" href="#order" id="brandHome">
+        <span class="brand-mark">🍊</span>
+        <span class="brand-text">
+          <strong id="brandTitle">하늘과일 선물</strong>
+          <small id="brandSub">US → Korea Fresh Fruit Gifts</small>
+        </span>
+      </a>
+
+      <nav class="mode-nav" aria-label="View switcher">
+        <a href="#order" class="nav-pill" data-view="order" id="navOrder">주문하기</a>
+        <a href="#track" class="nav-pill" data-view="track" id="navTrack">배송조회</a>
+        <a href="#admin" class="nav-pill" data-view="admin" id="navAdmin">US 관리자</a>
+        <a href="#mom" class="nav-pill nav-pill-mom" data-view="mom" id="navMom">엄마 발송</a>
+      </nav>
+
+      <div class="topbar-right">
+        <button class="lang-toggle" id="langToggle" type="button" title="Switch language">EN</button>
+        <span class="sync-badge" id="syncBadge" title="Connection status">● Connecting...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="setupAlert" class="setup-alert hidden no-print"></div>
+
+    <!-- ==================== CUSTOMER ORDER VIEW ==================== -->
+    <section id="view-order" class="view">
+      <div id="holidayBanner" class="holiday-banner hidden"></div>
+
+      <div class="hero">
+        <div class="hero-copy">
+          <span class="eyebrow" id="heroEyebrow">미국 주문 · 한국 산지직송</span>
+          <h1 id="heroTitle">한국의 소중한 분들께<br />가장 신선한 과일을 전하세요</h1>
+          <p id="heroDesc">카카오톡 문의보다 빠르고 정확하게! 주문서를 작성하시면 주문번호가 즉시 발급되며, Venmo 입금 확인 후 한국에서 포장 실물 사진과 송장번호를 보내드립니다.</p>
+          <div class="cutoff-chip" id="cutoffChip"></div>
+        </div>
+        <div class="hero-steps">
+          <div class="mini-step"><span>1</span><div id="step1Text">과일 선택 및 받는 분 주소 입력</div></div>
+          <div class="mini-step"><span>2</span><div id="step2Text">주문번호 메모 후 Venmo 입금</div></div>
+          <div class="mini-step"><span>3</span><div id="step3Text">포장 실물 사진 & 송장번호 안내</div></div>
+        </div>
+      </div>
+
+      <div id="orderSuccessCard" class="success-card hidden"></div>
+
+      <form id="orderForm" class="order-layout">
+        <div class="order-main">
+          <div class="card">
+            <div class="card-head">
+              <h2 id="secProducts">1. 과일 선물세트 선택</h2>
+              <span class="muted" id="secProductsSub">한국 전국 무료배송 포함</span>
+            </div>
+            <div id="productGrid" class="product-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 id="secRecipient">2. 받으실 분 정보 (한국)</h2>
+              <button type="button" class="btn btn-soft btn-sm" id="btnPostcode">🔍 도로명 주소 검색</button>
+            </div>
+            <div class="form-grid">
+              <label class="field">
+                <span id="lblRName">받는 분 성함 *</span>
+                <input type="text" id="recipientName" required placeholder="예: 홍길동" />
+              </label>
+              <label class="field">
+                <span id="lblRPhone">받는 분 휴대폰 번호 *</span>
+                <input type="tel" id="recipientPhone" required placeholder="010-1234-5678" />
+              </label>
+              <label class="field field-sm">
+                <span id="lblRZip">우편번호</span>
+                <input type="text" id="postalCode" placeholder="06134" />
+              </label>
+              <label class="field field-wide">
+                <span id="lblRAddr">도로명 주소 + 상세주소 (동/호수) *</span>
+                <input type="text" id="address" required placeholder="서울 강남구 테헤란로 152, 102동 1405호" />
+              </label>
+              <label class="field field-full">
+                <span id="lblRMemo">공동현관 비밀번호 / 배송 요청사항</span>
+                <input type="text" id="deliveryMemo" placeholder="예: 공동현관 #1234* / 부재 시 문 앞" />
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 id="secGift">3. 선물 메시지 & 희망 배송일</h2>
+            </div>
+            <div class="form-grid">
+              <label class="field">
+                <span id="lblPDate">희망 도착일 (참고용)</span>
+                <input type="date" id="preferredDate" />
+              </label>
+              <label class="field">
+                <span id="lblOccasion">기념일 / 용도</span>
+                <select id="occasion">
+                  <option value="Year-End Gift">연말 / 감사 인사 (Year-End / Thank You)</option>
+                  <option value="New Year / Seollal">설날 / 새해 선물 (Seollal / New Year)</option>
+                  <option value="Birthday">생신 / 생일 (Birthday)</option>
+                  <option value="Parents' Day">어버이날 / 부모님 (Parents)</option>
+                  <option value="Chuseok">추석 명절 (Chuseok)</option>
+                  <option value="Anniversary">기념일 / 축하 (Anniversary)</option>
+                  <option value="Get Well">병문안 / 쾌유 (Get Well)</option>
+                  <option value="Other">기타 (Other)</option>
+                </select>
+              </label>
+              <label class="field field-full">
+                <span id="lblCard">리본 / 감사 카드 문구</span>
+                <textarea id="cardMessage" rows="2" placeholder="예: 아버님 생신 축하드립니다! 항상 건강하세요."></textarea>
+              </label>
+              <label class="checkbox-row field-full">
+                <input type="checkbox" id="revealSender" checked />
+                <span id="lblReveal">받는 분께 보내는 분 성함을 함께 표기해 주세요</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2 id="secSender">4. 주문하시는 분 정보 (미국)</h2>
+            </div>
+            <div class="form-grid">
+              <label class="field">
+                <span id="lblSName">주문자 성함 *</span>
+                <input type="text" id="senderName" required placeholder="예: Jiwon Park" />
+              </label>
+              <label class="field">
+                <span id="lblKakao">카카오톡 닉네임</span>
+                <input type="text" id="kakaoNickname" placeholder="예: 지원팍_TX" />
+              </label>
+              <label class="field">
+                <span id="lblVenmo">Venmo 아이디/이름</span>
+                <input type="text" id="venmoName" placeholder="예: @jiwon-park" />
+              </label>
+              <label class="field">
+                <span id="lblContact">이메일 또는 미국 연락처</span>
+                <input type="text" id="senderContact" placeholder="example@email.com / 512-555-0100" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <aside class="order-summary-col">
+          <div class="card sticky-card">
+            <h3 id="sumTitle">주문 요약</h3>
+            <div id="selectedProductSummary" class="selected-summary"></div>
+            <div class="summary-row">
+              <span id="sumShipLbl">한국 전국 배송비</span>
+              <strong class="text-green" id="sumShipVal">포함</strong>
+            </div>
+            <div class="summary-total">
+              <span id="sumTotalLbl">결제 금액 (USD)</span>
+              <strong id="sumTotalVal">$0.00</strong>
+            </div>
+            <p class="tiny muted" id="sumPayHint">주문 제출 후 발급되는 주문번호를 Venmo 메모란에 입력해 입금해 주세요.</p>
+            <button type="submit" class="btn btn-primary btn-block btn-lg" id="btnSubmitOrder">주문 접수하고 주문번호 받기</button>
+          </div>
+        </aside>
+      </form>
+    </section>
+
+    <!-- ==================== TRACK ORDER VIEW ==================== -->
+    <section id="view-track" class="view hidden">
+      <div class="card track-box">
+        <h1 id="trackTitle">주문 / 배송 조회</h1>
+        <p class="muted" id="trackDesc">주문 완료 후 받으신 주문번호(예: F-1009)를 입력해 주세요.</p>
+        <form id="trackForm" class="track-form">
+          <input type="text" id="trackInput" placeholder="F-1009" required />
+          <button type="submit" class="btn btn-primary" id="btnTrack">조회하기</button>
+        </form>
+        <div id="trackResult" class="track-result hidden"></div>
+      </div>
+    </section>
+
+    <!-- ==================== STAFF LOGIN GATE (ADMIN & MOM) ==================== -->
+    <section id="view-login" class="view hidden">
+      <div class="card login-card">
+        <div class="login-icon" id="loginIcon">🔒</div>
+        <h1 id="loginTitle">로그인</h1>
+        <p class="muted" id="loginDesc">관리자 또는 한국 발송 담당자 계정으로 로그인해 주세요.</p>
+        <form id="loginForm" class="form-stack" style="text-align:left;margin-top:16px">
+          <label class="field">
+            <span>이메일 (Email)</span>
+            <input type="email" id="loginEmail" required autocomplete="username" placeholder="name@example.com" />
+          </label>
+          <label class="field">
+            <span>비밀번호 (Password)</span>
+            <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="••••••••" />
+          </label>
+          <div id="loginError" class="login-error hidden"></div>
+          <button type="submit" class="btn btn-primary btn-lg btn-block" id="btnLoginSubmit">로그인</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== US ADMIN VIEW ==================== -->
+    <section id="view-admin" class="view hidden">
+      <div class="section-header">
+        <div>
+          <h1>US 관리자 대시보드</h1>
+          <p class="muted">입금 확인 · 카카오톡 자동 문구 복사 · 월별 정산(USD ↔ KRW) · 상품 관리</p>
+        </div>
+        <div class="header-actions">
+          <span class="user-chip" id="adminUserChip"></span>
+          <button class="btn btn-soft btn-sm" id="btnExportCsv" type="button">📥 CSV 내보내기</button>
+          <a class="btn btn-secondary btn-sm" href="#mom">엄마 발송 화면 →</a>
+          <button class="btn btn-soft btn-sm" id="btnAdminLogout" type="button">로그아웃</button>
+        </div>
+      </div>
+
+      <div id="adminKpis" class="kpi-grid"></div>
+
+      <div class="subtabs">
+        <button class="subtab active" data-admin-tab="orders" type="button">주문 관리</button>
+        <button class="subtab" data-admin-tab="settlement" type="button">월별 정산표</button>
+        <button class="subtab" data-admin-tab="catalog" type="button">상품 / 설정</button>
+      </div>
+
+      <div id="admin-tab-orders">
+        <div class="toolbar card">
+          <div class="filter-pills" id="adminFilterPills">
+            <button class="pill active" data-filter="all" type="button">전체</button>
+            <button class="pill" data-filter="Payment Pending" type="button">입금 대기</button>
+            <button class="pill" data-filter="Paid - Ready for KR" type="button">한국 발송 대기</button>
+            <button class="pill" data-filter="Packed" type="button">포장 완료</button>
+            <button class="pill" data-filter="Shipped" type="button">발송 완료</button>
+            <button class="pill" data-filter="needs-notify" type="button">카톡 미안내</button>
+          </div>
+          <input type="search" id="adminSearch" class="search-input" placeholder="주문번호, 주문자, 카톡, 받는분 검색..." />
+        </div>
+        <div id="adminOrdersList" class="admin-orders-list"></div>
+      </div>
+
+      <div id="admin-tab-settlement" class="hidden">
+        <div class="card">
+          <div class="card-head">
+            <h2>월별 정산표 (Monthly USD ↔ KRW Settlement)</h2>
+            <span class="muted tiny">입금 확인된(Paid) 주문만 집계됩니다</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="settlementTable"></table>
+          </div>
+        </div>
+      </div>
+
+      <div id="admin-tab-catalog" class="hidden">
+        <div class="two-col">
+          <div class="card">
+            <h2>기본 설정 (비즈니스 / 환율 / 안내문)</h2>
+            <form id="settingsForm" class="form-stack">
+              <div class="form-grid">
+                <label class="field"><span>상호명 (한국어)</span><input id="setBizKr" type="text" /></label>
+                <label class="field"><span>상호명 (English)</span><input id="setBizEn" type="text" /></label>
+                <label class="field"><span>Venmo 아이디</span><input id="setVenmo" type="text" /></label>
+                <label class="field"><span>Zelle 정보</span><input id="setZelle" type="text" /></label>
+                <label class="field"><span>기본 환율 (KRW/USD)</span><input id="setFx" type="number" step="1" /></label>
+                <label class="field"><span>Venmo 수수료율 (예: 0.019)</span><input id="setFeeRate" type="number" step="0.001" /></label>
+                <label class="field field-full"><span>발송 마감 안내 (한국어)</span><input id="setCutoffKr" type="text" /></label>
+                <label class="field field-full"><span>발송 마감 안내 (EN)</span><input id="setCutoffEn" type="text" /></label>
+                <label class="field field-full"><span>명절/공지 배너 (한국어)</span><input id="setBannerKr" type="text" /></label>
+                <label class="field field-full"><span>명절/공지 배너 (EN)</span><input id="setBannerEn" type="text" /></label>
+                <label class="checkbox-row field-full"><input id="setShowBanner" type="checkbox" /><span>상단 공지 배너 표시</span></label>
+              </div>
+              <button class="btn btn-primary" type="submit">설정 저장</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>과일 상품 추가</h2>
+            <form id="newProductForm" class="form-stack">
+              <div class="form-grid">
+                <label class="field field-sm"><span>SKU *</span><input id="npSku" required placeholder="KR-MG01" /></label>
+                <label class="field field-sm"><span>이모지</span><input id="npEmoji" value="🍑" /></label>
+                <label class="field field-wide"><span>상품명 (한국어) *</span><input id="npNameKr" required placeholder="경북 황도 복숭아 (4kg)" /></label>
+                <label class="field field-full"><span>상품명 (EN)</span><input id="npNameEn" placeholder="Premium Peach Box (4kg)" /></label>
+                <label class="field"><span>판매가 (USD) *</span><input id="npUsd" type="number" step="1" required placeholder="78" /></label>
+                <label class="field"><span>원가+배송비 (KRW) *</span><input id="npKrw" type="number" step="100" required placeholder="49000" /></label>
+                <label class="field field-full"><span>설명 (한국어)</span><input id="npDescKr" placeholder="당도 선별 특상품" /></label>
+              </div>
+              <button class="btn btn-secondary" type="submit">+ 상품 추가</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <h2>현재 상품 목록</h2>
+          <div class="table-wrap">
+            <table class="data-table" id="productsAdminTable"></table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MOM'S KOREAN-ONLY PACKING VIEW ==================== -->
+    <section id="view-mom" class="view hidden">
+      <div class="mom-header">
+        <div>
+          <span class="eyebrow eyebrow-green">한국 발송 전용 화면</span>
+          <h1>오늘 보낼 과일 선물 목록</h1>
+          <p class="muted">입금 확인된 주문만 표시됩니다 · 미국 결제 금액은 표시되지 않습니다</p>
+        </div>
+        <div class="header-actions no-print">
+          <button class="btn btn-soft btn-lg" type="button" id="btnMomRefresh">🔄 새로고침</button>
+          <button class="btn btn-soft btn-lg" type="button" id="btnPrintSlips">🖨️ 인쇄용 목록</button>
+          <button class="btn btn-soft btn-lg" type="button" id="btnMomLogout">로그아웃</button>
+        </div>
+      </div>
+
+      <div class="mom-tabs no-print" id="momTabs">
+        <button class="mom-tab active" data-mom-tab="pending" type="button">발송 대기 <span class="badge" id="momPendingCount">0</span></button>
+        <button class="mom-tab" data-mom-tab="packed" type="button">포장 완료 <span class="badge" id="momPackedCount">0</span></button>
+        <button class="mom-tab" data-mom-tab="shipped" type="button">발송 완료 <span class="badge" id="momShippedCount">0</span></button>
+      </div>
+
+      <div id="momOrdersList" class="mom-grid"></div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: KAKAOTALK COPY ==================== -->
+  <div id="modalBackdrop" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modalTitle">카카오톡 문구 복사</h3>
+        <button class="icon-btn" id="modalClose" type="button">✕</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast no-print" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
