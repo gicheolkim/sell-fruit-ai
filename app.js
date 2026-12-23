@@ -33,8 +33,8 @@
       step1: "과일 선택 및 받는 분 주소 입력",
       step2: "주문번호 메모 후 Venmo 입금",
       step3: "포장 실물 사진 & 송장번호 안내",
-      secProducts: "1. 과일 선물세트 선택",
-      secProductsSub: "한국 전국 무료배송 포함",
+      secProducts: "1. 과일 선물세트 선택 (여러 개 선택 가능)",
+      secProductsSub: "한국 전국 무료배송 포함 · 원하시는 옵션을 모두 담아주세요",
       secRecipient: "2. 받으실 분 정보 (한국)",
       postcodeBtn: "🔍 도로명 주소 검색",
       lblRName: "받는 분 성함 *",
@@ -76,8 +76,8 @@
       step1: "Pick a fruit box & Korean address",
       step2: "Pay Venmo with your Order ID memo",
       step3: "Get a box photo & tracking number",
-      secProducts: "1. Choose a Fruit Gift Box",
-      secProductsSub: "Includes nationwide KR shipping",
+      secProducts: "1. Choose Fruit Gift Boxes (Multi-select)",
+      secProductsSub: "Includes nationwide KR shipping · add as many boxes as you like",
       secRecipient: "2. Recipient Info (Korea)",
       postcodeBtn: "🔍 Search KR Address",
       lblRName: "Recipient Name *",
@@ -130,7 +130,7 @@
     products: [],
     adminOrders: [],
     momOrders: [],
-    selectedSku: "",
+    cart: {}, // { [sku]: qty }
     adminTab: "orders",
     adminFilter: "all",
     adminSearch: "",
@@ -365,9 +365,9 @@
 
     if (setRes.data) state.settings = mapSettings(setRes.data);
     state.products = (prodRes.data || []).map(mapProduct);
-    if (!state.selectedSku) {
+    if (!Object.keys(state.cart).length) {
       const first = state.products.find((p) => p.active);
-      if (first) state.selectedSku = first.sku;
+      if (first) state.cart[first.sku] = 1;
     }
   }
 
@@ -533,7 +533,24 @@
     }
   }
 
-  // ---------- Render: Order View ----------
+  // ---------- Render: Order View (Multi-Item Cart) ----------
+  function setCartQty(sku, qty) {
+    const clamped = Math.max(0, Math.min(20, Number(qty) || 0));
+    if (clamped === 0) {
+      delete state.cart[sku];
+    } else {
+      state.cart[sku] = clamped;
+    }
+    renderOrderView();
+  }
+
+  function getCartEntries() {
+    const active = state.products.filter((p) => p.active);
+    return active
+      .filter((p) => (state.cart[p.sku] || 0) > 0)
+      .map((p) => ({ product: p, qty: state.cart[p.sku] }));
+  }
+
   function renderOrderView() {
     const activeProducts = state.products.filter((p) => p.active);
     const grid = $("#productGrid");
@@ -542,39 +559,76 @@
       return;
     }
     grid.innerHTML = activeProducts.map((p) => {
-      const selected = p.sku === state.selectedSku;
+      const qty = state.cart[p.sku] || 0;
+      const selected = qty > 0;
       const name = state.lang === "ko" ? p.nameKr : p.nameEn;
       const desc = state.lang === "ko" ? p.descKr : p.descEn;
       const badge = state.lang === "ko" ? p.badgeKr : p.badgeEn;
       return `
-        <div class="product-card ${selected ? "selected" : ""}" data-sku="${esc(p.sku)}" tabindex="0" role="button">
+        <div class="product-card ${selected ? "selected" : ""}" data-sku="${esc(p.sku)}" role="group" aria-label="${esc(name)}">
           <div class="product-card-top">
             <span class="product-emoji">${esc(p.emoji)}</span>
             ${badge ? `<span class="product-badge">${esc(badge)}</span>` : ""}
           </div>
           <div class="product-name">${esc(name)}</div>
           <div class="product-desc">${esc(desc)}</div>
-          <div class="product-price">${fmtUsd(p.usdPrice)}</div>
+          <div class="product-footer">
+            <div class="product-price" style="margin:0">${fmtUsd(p.usdPrice)}</div>
+            ${selected
+              ? `<div class="qty-stepper" data-stepper>
+                   <button type="button" class="qty-btn" data-dec aria-label="Decrease">−</button>
+                   <span class="qty-val">${qty}</span>
+                   <button type="button" class="qty-btn" data-inc aria-label="Increase">+</button>
+                 </div>`
+              : `<span class="add-pill">${state.lang === "ko" ? "+ 담기" : "+ Add"}</span>`}
+          </div>
         </div>`;
     }).join("");
 
     $$("#productGrid .product-card").forEach((card) => {
-      const pick = () => { state.selectedSku = card.dataset.sku; renderOrderView(); };
-      card.addEventListener("click", pick);
-      card.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+      const sku = card.dataset.sku;
+      const dec = card.querySelector("[data-dec]");
+      const inc = card.querySelector("[data-inc]");
+      if (dec) dec.addEventListener("click", (e) => { e.stopPropagation(); setCartQty(sku, (state.cart[sku] || 0) - 1); });
+      if (inc) inc.addEventListener("click", (e) => { e.stopPropagation(); setCartQty(sku, (state.cart[sku] || 0) + 1); });
+      card.addEventListener("click", () => {
+        if ((state.cart[sku] || 0) === 0) setCartQty(sku, 1);
+      });
     });
 
-    const prod = activeProducts.find((p) => p.sku === state.selectedSku) || activeProducts[0];
-    if (prod) {
-      state.selectedSku = prod.sku;
-      $("#selectedProductSummary").innerHTML = `
-        <span class="emoji">${esc(prod.emoji)}</span>
-        <div>
-          <strong>${esc(state.lang === "ko" ? prod.nameKr : prod.nameEn)}</strong>
-          <small>${esc(prod.sku)}</small>
-        </div>`;
-      $("#sumTotalVal").textContent = fmtUsd(prod.usdPrice);
+    const entries = getCartEntries();
+    const sumBox = $("#selectedProductSummary");
+    const submitBtn = $("#btnSubmitOrder");
+    if (!entries.length) {
+      sumBox.className = "summary-empty";
+      sumBox.innerHTML = state.lang === "ko"
+        ? "왼쪽에서 과일 선물을 <strong>1개 이상</strong> 선택해 주세요."
+        : "Select <strong>at least 1</strong> fruit box on the left.";
+      $("#sumTotalVal").textContent = "$0.00";
+      submitBtn.disabled = true;
+      return;
     }
+
+    submitBtn.disabled = false;
+    const totalUsd = entries.reduce((s, e) => s + e.product.usdPrice * e.qty, 0);
+    const totalQty = entries.reduce((s, e) => s + e.qty, 0);
+    sumBox.className = "summary-items-list";
+    sumBox.innerHTML = entries.map(({ product: p, qty }) => `
+      <div class="summary-item-row">
+        <span class="emoji">${esc(p.emoji)}</span>
+        <div class="summary-item-info">
+          <strong>${esc(state.lang === "ko" ? p.nameKr : p.nameEn)}</strong>
+          <small>${fmtUsd(p.usdPrice)} × ${qty}</small>
+        </div>
+        <span class="summary-item-sub">${fmtUsd(p.usdPrice * qty)}</span>
+        <button type="button" class="summary-remove-btn" data-remove-sku="${esc(p.sku)}" title="Remove">✕</button>
+      </div>`).join("") +
+      `<div class="tiny muted" style="text-align:right">${state.lang === "ko" ? `총 ${totalQty}박스 선택됨` : `${totalQty} box${totalQty > 1 ? "es" : ""} selected`}</div>`;
+
+    $$("[data-remove-sku]").forEach((btn) => {
+      btn.onclick = () => setCartQty(btn.dataset.removeSku, 0);
+    });
+    $("#sumTotalVal").textContent = fmtUsd(totalUsd);
   }
 
   function showOrderSuccess(order) {
@@ -1091,15 +1145,21 @@
     };
     $("#btnPostcode").onclick = openKoreanPostcode;
 
-    // Submit public order via safe server-side RPC
+    // Submit public multi-item order via safe server-side RPC
     $("#orderForm").onsubmit = async (e) => {
       e.preventDefault();
       if (!sb) { toast("Supabase 연결을 확인해 주세요."); return; }
+      const entries = getCartEntries();
+      if (!entries.length) {
+        toast(state.lang === "ko" ? "과일 선물세트를 1개 이상 선택해 주세요." : "Please select at least one fruit box.");
+        return;
+      }
+      const p_items = entries.map(({ product, qty }) => ({ sku: product.sku, qty }));
       const btn = $("#btnSubmitOrder");
       btn.disabled = true;
       try {
-        const { data, error } = await sb.rpc("create_public_order", {
-          p_product_sku: state.selectedSku,
+        const { data, error } = await sb.rpc("create_public_order_multi", {
+          p_items,
           p_sender_name: $("#senderName").value.trim(),
           p_recipient_name: $("#recipientName").value.trim(),
           p_recipient_phone: $("#recipientPhone").value.trim(),
@@ -1114,15 +1174,24 @@
           p_reveal_sender: $("#revealSender").checked,
           p_occasion: $("#occasion").value,
         });
-        if (error) throw error;
+        if (error) {
+          if (String(error.message || "").includes("create_public_order_multi")) {
+            throw new Error("Supabase SQL Editor에서 supabase/migration_multi_item.sql을 먼저 실행해 주세요.");
+          }
+          throw error;
+        }
         $("#orderForm").reset();
         $("#revealSender").checked = true;
+        state.cart = {};
+        const first = state.products.find((p) => p.active);
+        if (first) state.cart[first.sku] = 1;
+        renderOrderView();
         showOrderSuccess(data);
         toast(`주문번호 ${data.id} 발급 완료!`);
       } catch (err) {
         toast("주문 오류: " + err.message);
       } finally {
-        btn.disabled = false;
+        btn.disabled = getCartEntries().length === 0;
       }
     };
 
